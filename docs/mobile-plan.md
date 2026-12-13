@@ -53,10 +53,10 @@ A `trap` restores them on exit.
 
 ### Static mobile build
 
-- [ ] Add conditional `output: "export"` config and `scripts/build-mobile.sh`.
-- [ ] Add API base + device ID support to the home page.
-- [ ] Support `/?code=` local viewer and deep-link/share state.
-- [ ] Add `build:mobile` script and ignore generated output.
+- [x] Add conditional `output: "export"` config and `scripts/build-mobile.sh`.
+- [x] Add API base + device ID support to the home page.
+- [x] Support `/?code=` local viewer and deep-link/share state.
+- [x] Add `build:mobile` script and ignore generated output.
 
 ### Capacitor Android
 
