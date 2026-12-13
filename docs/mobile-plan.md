@@ -32,11 +32,11 @@ A `trap` restores them on exit.
 
 ### P0 - expiry and views
 
-- [ ] Fix cleanup predicate: delete only expired or view-exhausted drops.
-- [ ] Protect cleanup with `CRON_SECRET` and add `?dryRun=1`.
-- [ ] Make drop reads read-only; add atomic `POST /api/drop/[code]/view`.
-- [ ] Add a web view tracker so link previews do not consume views.
-- [ ] Remove drop-content console logs.
+- [x] Fix cleanup predicate: delete only expired or view-exhausted drops.
+- [x] Protect cleanup with `CRON_SECRET` and add `?dryRun=1`.
+- [x] Make drop reads read-only; add atomic `POST /api/drop/[code]/view`.
+- [x] Add a web view tracker so link previews do not consume views.
+- [x] Remove drop-content console logs.
 
 ### API for mobile
 

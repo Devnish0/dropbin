@@ -1,5 +1,9 @@
 import { consumeDropByCode } from "@/lib/drops";
-import { NextResponse } from "next/server";
+import { corsJson, corsPreflight } from "@/lib/cors";
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request);
+}
 
 export async function POST(
   request: Request,
@@ -9,7 +13,8 @@ export async function POST(
   const drop = await consumeDropByCode(code);
 
   if (!drop) {
-    return NextResponse.json(
+    return corsJson(
+      request,
       {
         success: false,
         message: "Drop not found, expired, or out of views.",
@@ -18,5 +23,5 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ success: true, ...drop });
+  return corsJson(request, { success: true, ...drop });
 }

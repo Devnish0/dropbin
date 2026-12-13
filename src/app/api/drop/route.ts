@@ -3,7 +3,11 @@ import {
   createFileDropSchema,
   createTextDropSchema,
 } from "@/lib/validations/drop";
-import { NextResponse } from "next/server";
+import { corsJson, corsPreflight } from "@/lib/cors";
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request);
+}
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -11,23 +15,23 @@ export async function POST(request: Request) {
   if (body.type === "image" || body.type === "file") {
     const parsedBody = createFileDropSchema.safeParse(body);
     if (!parsedBody.success) {
-      return NextResponse.json({
+      return corsJson(request, {
         success: false,
         error: parsedBody.error.issues[0].message,
       });
     }
     const response = await createFileDrop(parsedBody.data);
-    return NextResponse.json(response);
+    return corsJson(request, response);
   }
 
   const parsedBody = createTextDropSchema.safeParse(body);
   if (!parsedBody.success) {
-    return NextResponse.json({
+    return corsJson(request, {
       success: false,
       error: parsedBody.error.issues[0].message,
     });
   }
 
   const response = await createTextDrop(parsedBody.data);
-  return NextResponse.json(response);
+  return corsJson(request, response);
 }

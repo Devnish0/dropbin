@@ -1,13 +1,17 @@
 import { getPresignedUploadUrl } from "@/lib/r2";
 import { fileUploadSchema } from "@/lib/validations/upload";
-import { NextResponse } from "next/server";
+import { corsJson, corsPreflight } from "@/lib/cors";
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request);
+}
 
 export async function POST(request: Request) {
   const body = await request.json();
   const parsedBody = fileUploadSchema.safeParse(body);
 
   if (!parsedBody.success) {
-    return NextResponse.json({
+    return corsJson(request, {
       success: false,
       error: parsedBody.error.issues[0].message,
     });
@@ -18,5 +22,5 @@ export async function POST(request: Request) {
     fileKey,
     parsedBody.data.contentType,
   );
-  return NextResponse.json({ uploadUrl, fileKey }, { status: 200 });
+  return corsJson(request, { uploadUrl, fileKey }, { status: 200 });
 }

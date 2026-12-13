@@ -1,5 +1,9 @@
 import { getDropByCode } from "@/lib/drops";
-import { NextResponse } from "next/server";
+import { corsJson, corsPreflight } from "@/lib/cors";
+
+export async function OPTIONS(request: Request) {
+  return corsPreflight(request);
+}
 
 export async function GET(
   request: Request,
@@ -8,10 +12,10 @@ export async function GET(
   const { code } = await params;
   const drop = await getDropByCode(code);
   if (!drop) {
-    return NextResponse.json({
+    return corsJson(request, {
       success: false,
       message: "cannot find your code",
     });
   }
-  return NextResponse.json({ success: true, ...drop });
+  return corsJson(request, { success: true, ...drop });
 }
