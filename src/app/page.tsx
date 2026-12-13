@@ -1,18 +1,31 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { CloudFog, Sparkles, Loader2, AlertCircle } from "lucide-react";
+import {
+  CloudFog,
+  Loader2,
+  AlertCircle,
+  ArrowLeft,
+  Flame,
+} from "lucide-react";
 import { DropTypeToggle, DropType } from "@/components/DropTypeToggle";
 import { PasteEditor } from "@/components/PasteEditor";
 import { FileDropzone } from "@/components/FileDropzone";
 import { DropSettings } from "@/components/DropSettings";
 import { DropSuccessModal } from "@/components/DropSuccessModal";
+import { DropViewer, DropViewData } from "@/components/DropViewer";
 import {
   RecentDrops,
   saveDropToStorage,
   getStoredDrops,
 } from "@/components/RecentDrops";
 import { ExpiryDuration } from "@/lib/expiry";
+import {
+  apiUrl,
+  deviceHeaders,
+  getPublicDropUrl,
+  IS_STATIC_MOBILE_BUILD,
+} from "@/lib/client";
 
 export default function Home() {
   const [dropType, setDropType] = useState<DropType>("text");
@@ -34,6 +47,72 @@ export default function Home() {
     type: "text" | "image" | "file";
     maxViews: number;
   } | null>(null);
+
+  // Local viewer used by deep links and the static build (`/?code=...`).
+  const [viewCode, setViewCode] = useState<string | null>(null);
+  const [viewDrop, setViewDrop] = useState<DropViewData | null>(null);
+  const [viewError, setViewError] = useState<string | null>(null);
+  const [viewLoading, setViewLoading] = useState(false);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("code");
+    // The query string is an external source; it can only be read after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (code) setViewCode(code);
+  }, []);
+
+  useEffect(() => {
+    if (!viewCode) return;
+
+    let cancelled = false;
+    /* eslint-disable react-hooks/set-state-in-effect -- resetting viewer state for a new code is an external sync */
+    setViewLoading(true);
+    setViewError(null);
+    setViewDrop(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
+
+    fetch(apiUrl(`/api/drop/${encodeURIComponent(viewCode)}/view`), {
+      method: "POST",
+      headers: deviceHeaders(),
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (cancelled) return;
+        if (data.success) {
+          setViewDrop(data as DropViewData);
+        } else {
+          setViewError(data.message || "Drop not found or expired.");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setViewError("Could not reach Dropbin. Check your connection.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setViewLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [viewCode]);
+
+  const openDrop = (code: string) => {
+    setViewCode(code);
+    if (typeof window !== "undefined") {
+      window.history.pushState({}, "", `?code=${encodeURIComponent(code)}`);
+    }
+  };
+
+  const closeDrop = () => {
+    setViewCode(null);
+    setViewDrop(null);
+    setViewError(null);
+    if (typeof window !== "undefined") {
+      window.history.pushState({}, "", window.location.pathname);
+    }
+  };
 
   useEffect(() => {
     // localStorage is unavailable during SSR, so this must run after mount.
@@ -71,9 +150,9 @@ export default function Home() {
         // -------------------------------------------------------------
         // Text Drop Flow
         // -------------------------------------------------------------
-        const res = await fetch("/api/drop", {
+        const res = await fetch(apiUrl("/api/drop"), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...deviceHeaders() },
           body: JSON.stringify({
             type: "text",
             textContent: textContent.trim(),
@@ -107,9 +186,9 @@ export default function Home() {
         // 3-Step Direct-to-R2 File Drop Flow
         // -------------------------------------------------------------
         // Step 1: Request presigned upload URL
-        const presignRes = await fetch("/api/upload/presigned-url", {
+        const presignRes = await fetch(apiUrl("/api/upload/presigned-url"), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...deviceHeaders() },
           body: JSON.stringify({
             fileName: selectedFile.name,
             contentType: selectedFile.type || "application/octet-stream",
@@ -139,9 +218,9 @@ export default function Home() {
 
         // Step 3: Register drop in PostgreSQL
         const isImage = selectedFile.type.startsWith("image/");
-        const dropRes = await fetch("/api/drop", {
+        const dropRes = await fetch(apiUrl("/api/drop"), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...deviceHeaders() },
           body: JSON.stringify({
             type: isImage ? "image" : "file",
             fileKey: presignData.fileKey,
@@ -185,6 +264,46 @@ export default function Home() {
       setIsLoading(false);
     }
   };
+
+  if (viewCode) {
+    if (viewLoading) {
+      return (
+        <main className="max-w-4xl mx-auto w-full px-6 py-12 flex-1 flex flex-col">
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 py-24 text-secondary font-mono text-sm">
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            <span>Opening /{viewCode}...</span>
+          </div>
+        </main>
+      );
+    }
+
+    if (viewError || !viewDrop) {
+      return (
+        <main className="max-w-2xl mx-auto w-full px-6 py-20 flex flex-col items-center justify-center text-center">
+          <div className="p-4 rounded-2xl bg-danger/10 text-danger mb-4">
+            <Flame className="w-10 h-10" />
+          </div>
+          <h1 className="text-3xl font-serif font-bold text-primary">
+            Drop Not Found or Expired
+          </h1>
+          <p className="mt-2 text-sm text-secondary max-w-md">
+            {viewError ??
+              "This drop may have reached its view limit or passed its expiration time."}
+          </p>
+          <button
+            type="button"
+            onClick={closeDrop}
+            className="mt-8 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs tracking-wider uppercase hover:bg-surface transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Dropbin</span>
+          </button>
+        </main>
+      );
+    }
+
+    return <DropViewer drop={viewDrop} onBack={closeDrop} />;
+  }
 
   return (
     <main className="max-w-4xl mx-auto w-full px-6 py-12 flex-1 flex flex-col">
@@ -240,6 +359,12 @@ export default function Home() {
           type={createdDrop.type}
           maxViews={createdDrop.maxViews}
           onReset={handleReset}
+          dropUrl={getPublicDropUrl(createdDrop.code)}
+          onOpen={
+            IS_STATIC_MOBILE_BUILD
+              ? () => openDrop(createdDrop.code)
+              : undefined
+          }
         />
       ) : (
         <div className="flex flex-col gap-6">
@@ -293,7 +418,11 @@ export default function Home() {
       )}
 
       {/* 4. Local Storage Drop History */}
-      <RecentDrops refreshKey={refreshHistory} onCountChange={setDropCount} />
+      <RecentDrops
+        refreshKey={refreshHistory}
+        onCountChange={setDropCount}
+        onOpenDrop={IS_STATIC_MOBILE_BUILD ? openDrop : undefined}
+      />
     </main>
   );
 }
