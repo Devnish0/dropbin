@@ -125,6 +125,22 @@ export async function createFileDrop(
 
 export type DropWithDownloadUrl = Drop & { downloadUrl?: string };
 
+async function resolveDownloadUrl(drop: Drop): Promise<string | undefined> {
+  if (!drop.fileKey) return undefined;
+
+  try {
+    return await getPresignedDownloadUrl(
+      drop.fileKey,
+      drop.fileName ?? undefined,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+// Read-only lookup. Opening a drop must not consume a view; prefetches, link
+// previews, and server renders all call this. Use consumeDropByCode for an
+// actual open.
 export async function getDropByCode(
   incomingCode: string,
 ): Promise<DropWithDownloadUrl | null> {
@@ -132,37 +148,52 @@ export async function getDropByCode(
     return null;
   }
   try {
-    const date = new Date();
-
     const [drop] = await db
       .select()
       .from(drops)
       .where(
         and(
           eq(drops.code, incomingCode),
-          gt(drops.expiresAt, date),
+          gt(drops.expiresAt, new Date()),
           gt(drops.maxViews, drops.views),
         ),
       );
     if (!drop) {
       return null;
     }
-    // if (drop.views > drop.maxViews) return null;
 
-    await db
+    return { ...drop, downloadUrl: await resolveDownloadUrl(drop) };
+  } catch {
+    return null;
+  }
+}
+
+// Atomic consume. The UPDATE only matches a live drop that still has views
+// left, so concurrent opens cannot overshoot maxViews.
+export async function consumeDropByCode(
+  incomingCode: string,
+): Promise<DropWithDownloadUrl | null> {
+  if (!isValidCustomCode(incomingCode)) {
+    return null;
+  }
+  try {
+    const [drop] = await db
       .update(drops)
       .set({ views: sql`${drops.views} + 1` })
-      .where(eq(drops.id, drop.id));
+      .where(
+        and(
+          eq(drops.code, incomingCode),
+          gt(drops.expiresAt, sql`now()`),
+          lt(drops.views, drops.maxViews),
+        ),
+      )
+      .returning();
 
-    let downloadUrl: string | undefined = undefined;
-    if (drop.fileKey) {
-      downloadUrl = await getPresignedDownloadUrl(
-        drop.fileKey,
-        drop.fileName ?? undefined,
-      );
+    if (!drop) {
+      return null;
     }
 
-    return { ...drop, views: drop.views + 1, downloadUrl };
+    return { ...drop, downloadUrl: await resolveDownloadUrl(drop) };
   } catch {
     return null;
   }

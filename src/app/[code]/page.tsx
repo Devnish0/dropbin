@@ -1,20 +1,15 @@
 import { getDropByCode } from "@/lib/drops";
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
   CloudFog,
-  Copy,
   Download,
   Eye,
-  Clock,
   Flame,
-  FileText,
   FileIcon,
-  ImageIcon,
   ArrowLeft,
-  Check,
 } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
+import { ViewTracker } from "@/components/ViewTracker";
 
 interface PageProps {
   params: Promise<{ code: string }>;
@@ -23,7 +18,6 @@ interface PageProps {
 export default async function DropViewerPage({ params }: PageProps) {
   const { code } = await params;
   const drop = await getDropByCode(code);
-  console.log(drop);
   if (!drop) {
     return (
       <main className="max-w-2xl mx-auto w-full px-6 py-20 flex flex-col items-center justify-center text-center">
@@ -61,6 +55,7 @@ export default async function DropViewerPage({ params }: PageProps) {
 
   return (
     <main className="max-w-4xl mx-auto w-full px-6 py-12 flex-1 flex flex-col">
+      <ViewTracker code={drop.code} />
       {/* Header */}
       <header className="flex items-center justify-between pb-6 border-b border-border/80">
         <Link href="/" className="flex items-center gap-2.5 group">

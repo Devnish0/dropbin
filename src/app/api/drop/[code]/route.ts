@@ -13,6 +13,5 @@ export async function GET(
       message: "cannot find your code",
     });
   }
-  console.log(drop);
   return NextResponse.json({ success: true, ...drop });
 }
