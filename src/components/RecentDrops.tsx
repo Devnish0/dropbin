@@ -10,12 +10,10 @@ import {
   ExternalLink,
   Copy,
   Check,
-  Trash2,
   Clock,
   Flame,
-  CheckCircle2,
-  AlertCircle,
 } from "lucide-react";
+import { getPublicDropUrl } from "@/lib/client";
 
 export interface StoredDropItem {
   code: string;
@@ -55,11 +53,14 @@ interface RecentDropsProps {
   // Trigger re-render whenever a new drop is saved
   refreshKey?: number;
   onCountChange?: (count: number) => void;
+  /** Native builds open the local viewer instead of navigating to `/[code]`. */
+  onOpenDrop?: (code: string) => void;
 }
 
 export function RecentDrops({
   refreshKey = 0,
   onCountChange,
+  onOpenDrop,
 }: RecentDropsProps) {
   const [drops, setDrops] = useState<StoredDropItem[]>([]);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -99,23 +100,11 @@ export function RecentDrops({
 
   const handleCopyLink = async (code: string) => {
     try {
-      const url = `${window.location.origin}/${code}`;
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(getPublicDropUrl(code));
       setCopiedCode(code);
       setTimeout(() => setCopiedCode(null), 2000);
     } catch {
       // ignore clipboard error
-    }
-  };
-
-  const handleRemove = (code: string) => {
-    const filtered = drops.filter((d) => d.code !== code);
-    setDrops(filtered);
-    onCountChange?.(filtered.length);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
-    } catch {
-      // ignore
     }
   };
 
@@ -214,13 +203,23 @@ export function RecentDrops({
 
                   <div>
                     <div className="flex items-center gap-2">
-                      <Link
-                        href={`/${drop.code}`}
-                        target="_blank"
-                        className="font-mono font-bold text-sm text-primary hover:underline"
-                      >
-                        /{drop.code}
-                      </Link>
+                      {onOpenDrop ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenDrop(drop.code)}
+                          className="font-mono font-bold text-sm text-primary hover:underline cursor-pointer"
+                        >
+                          /{drop.code}
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/${drop.code}`}
+                          target="_blank"
+                          className="font-mono font-bold text-sm text-primary hover:underline"
+                        >
+                          /{drop.code}
+                        </Link>
+                      )}
                       <span className="text-[10px] uppercase font-mono tracking-wider px-2 py-0.5 rounded-full bg-border/60 text-secondary">
                         {drop.type}
                       </span>
@@ -269,14 +268,25 @@ export function RecentDrops({
                       )}
                     </button>
 
-                    <Link
-                      href={`/${drop.code}`}
-                      target="_blank"
-                      title="Open drop in new tab"
-                      className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-border/60 transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
+                    {onOpenDrop ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenDrop(drop.code)}
+                        title="Open drop"
+                        className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-border/60 transition-colors cursor-pointer"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/${drop.code}`}
+                        target="_blank"
+                        title="Open drop in new tab"
+                        className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-border/60 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
 
                     {/* <button
                       type="button"

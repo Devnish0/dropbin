@@ -1,14 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, ArrowRight, ShieldCheck, Flame } from "lucide-react";
+import { Check, Copy, ExternalLink, ShieldCheck, Flame } from "lucide-react";
 import Link from "next/link";
+import { getPublicDropUrl } from "@/lib/client";
 
 interface DropSuccessModalProps {
   code: string;
   type: "text" | "image" | "file";
   maxViews: number;
   onReset: () => void;
+  dropUrl?: string;
+  /** Native builds open the local viewer instead of navigating to `/[code]`. */
+  onOpen?: () => void;
 }
 
 export function DropSuccessModal({
@@ -16,13 +20,15 @@ export function DropSuccessModal({
   type,
   maxViews,
   onReset,
+  dropUrl,
+  onOpen,
 }: DropSuccessModalProps) {
   const [copied, setCopied] = useState(false);
-  const dropUrl = typeof window !== "undefined" ? `${window.location.origin}/${code}` : `/${code}`;
+  const shareUrl = dropUrl ?? getPublicDropUrl(code);
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(dropUrl);
+      await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -47,7 +53,7 @@ export function DropSuccessModal({
       {/* Share Link Box */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-xl bg-[#f2f4ef] dark:bg-surface/50 border border-border">
         <div className="flex-1 px-3 py-1 font-mono text-xs sm:text-sm text-foreground truncate select-all">
-          {dropUrl}
+          {shareUrl}
         </div>
 
         <button
@@ -91,14 +97,25 @@ export function DropSuccessModal({
           ← Create Another Drop
         </button>
 
-        <Link
-          href={`/${code}`}
-          target="_blank"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-        >
-          <span>Open Drop</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+          >
+            <span>Open Drop</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+        ) : (
+          <Link
+            href={`/${code}`}
+            target="_blank"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+          >
+            <span>Open Drop</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        )}
       </div>
     </div>
   );
