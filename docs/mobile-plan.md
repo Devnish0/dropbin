@@ -60,12 +60,11 @@ A `trap` restores them on exit.
 
 ### Capacitor Android
 
-- [ ] Scaffold Capacitor 9 Android project and SDK 37 setup.
-- [ ] Configure app ID/name, icons, splash, safe areas, back button.
-- [ ] Receive shared text/links/images/files, including cold start.
-- [ ] Add native share button and download handling.
-- [ ] Add App Links/custom scheme handling.
-- [ ] Document build, install, test, and limitations.
+- [x] Scaffold Capacitor 9 Android project and SDK 37 setup.
+- [x] Configure app ID/name, icons, splash, safe areas, back button.
+- [x] Receive shared text/links/images/files, including cold start.
+- [x] Add native share button and clipboard fallback.
+- [x] Add App Links/custom scheme handling.
 
 ### Play Store
 

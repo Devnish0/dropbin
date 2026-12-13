@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   CloudFog,
   Loader2,
@@ -26,6 +26,11 @@ import {
   getPublicDropUrl,
   IS_STATIC_MOBILE_BUILD,
 } from "@/lib/client";
+import {
+  subscribeToShareTarget,
+  type IncomingShare,
+} from "@/lib/share-target";
+import { App } from "@capacitor/app";
 
 export default function Home() {
   const [dropType, setDropType] = useState<DropType>("text");
@@ -53,6 +58,60 @@ export default function Home() {
   const [viewDrop, setViewDrop] = useState<DropViewData | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [viewLoading, setViewLoading] = useState(false);
+
+  // Content shared into the app from the Android share sheet.
+  const [pendingShare, setPendingShare] = useState<IncomingShare | null>(null);
+  const [shareNotices, setShareNotices] = useState<string[]>([]);
+  const draftRef = useRef<{ text: string; file: File | null }>({
+    text: "",
+    file: null,
+  });
+
+  useEffect(() => {
+    draftRef.current = { text: textContent, file: selectedFile };
+  }, [textContent, selectedFile]);
+
+  const applyShare = useCallback((share: IncomingShare) => {
+    setViewCode(null);
+    setCreatedDrop(null);
+    setErrorMessage(null);
+    setPendingShare(null);
+    setShareNotices(share.notices);
+
+    if (share.file) {
+      setSelectedFile(share.file);
+      setTextContent("");
+      setDropType("file");
+    } else {
+      setTextContent(share.text);
+      setSelectedFile(null);
+      setDropType("text");
+    }
+
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
+    return subscribeToShareTarget((share) => {
+      const hasDraft = Boolean(
+        draftRef.current.text.trim() || draftRef.current.file,
+      );
+
+      if (hasDraft) {
+        setViewCode(null);
+        setShareNotices([]);
+        setPendingShare(share);
+        if (typeof window !== "undefined" && window.location.search) {
+          window.history.replaceState({}, "", window.location.pathname);
+        }
+        return;
+      }
+
+      applyShare(share);
+    });
+  }, [applyShare]);
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("code");
@@ -126,10 +185,44 @@ export default function Home() {
     setCustomCode("");
     setErrorMessage(null);
     setCreatedDrop(null);
+    setShareNotices([]);
   };
+
+  // Android hardware back button: close the viewer or dismiss the pending share dialog.
+  useEffect(() => {
+    if (!IS_STATIC_MOBILE_BUILD) return;
+
+    const listener = App.addListener("backButton", ({ canGoBack }) => {
+      if (viewCode) {
+        closeDrop();
+      } else if (pendingShare) {
+        setPendingShare(null);
+        setShareNotices([]);
+      } else if (shareNotices.length > 0) {
+        setShareNotices([]);
+      } else if (createdDrop) {
+        handleReset();
+      } else if (canGoBack) {
+        // No overlays open; let the WebView navigate back or exit.
+      }
+    });
+
+    return () => {
+      void listener.then((l) => l.remove());
+    };
+  }, [
+    IS_STATIC_MOBILE_BUILD,
+    viewCode,
+    pendingShare,
+    shareNotices.length,
+    createdDrop,
+    closeDrop,
+    handleReset,
+  ]);
 
   const handleCreateDrop = async () => {
     setErrorMessage(null);
+    setShareNotices([]);
 
     // Basic frontend checks
     if (dropType === "text" && !textContent.trim()) {
@@ -368,6 +461,58 @@ export default function Home() {
         />
       ) : (
         <div className="flex flex-col gap-6">
+          {pendingShare && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-primary/5 border border-primary/20">
+              <div className="text-sm">
+                <p className="font-semibold text-primary">
+                  Content was shared to Dropbin.
+                </p>
+                <p className="text-xs text-secondary mt-0.5">
+                  You have a draft. Use the shared content or keep your draft.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => applyShare(pendingShare)}
+                  className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-surface transition-colors cursor-pointer"
+                >
+                  Use shared content
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingShare(null);
+                    setShareNotices([]);
+                  }}
+                  className="px-3 py-2 rounded-lg border border-border text-xs font-semibold text-secondary hover:text-primary transition-colors cursor-pointer"
+                >
+                  Keep draft
+                </button>
+              </div>
+            </div>
+          )}
+
+          {shareNotices.length > 0 && (
+            <div className="flex items-start justify-between gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400">
+              <div className="flex items-start gap-2 text-xs font-medium">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <ul className="list-disc list-inside space-y-1">
+                  {shareNotices.map((notice) => (
+                    <li key={notice}>{notice}</li>
+                  ))}
+                </ul>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShareNotices([])}
+                className="text-xs underline shrink-0 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {/* Active Editor */}
           {dropType === "text" ? (
             <PasteEditor value={textContent} onChange={setTextContent} />

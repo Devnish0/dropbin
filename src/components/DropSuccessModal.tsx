@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Check, Copy, ExternalLink, ShieldCheck, Flame } from "lucide-react";
 import Link from "next/link";
-import { getPublicDropUrl } from "@/lib/client";
+import { getPublicDropUrl, IS_STATIC_MOBILE_BUILD } from "@/lib/client";
+import { ShareButton } from "@/components/ShareButton";
 
 interface DropSuccessModalProps {
   code: string;
@@ -88,7 +89,7 @@ export function DropSuccessModal({
       </div>
 
       {/* Actions */}
-      <div className="mt-8 pt-6 border-t border-border flex items-center justify-between gap-4">
+      <div className="mt-8 pt-6 border-t border-border flex items-center justify-between gap-4 flex-wrap">
         <button
           type="button"
           onClick={onReset}
@@ -97,25 +98,28 @@ export function DropSuccessModal({
           ← Create Another Drop
         </button>
 
-        {onOpen ? (
-          <button
-            type="button"
-            onClick={onOpen}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
-          >
-            <span>Open Drop</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </button>
-        ) : (
-          <Link
-            href={`/${code}`}
-            target="_blank"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-          >
-            <span>Open Drop</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          <ShareButton code={code} dropUrl={shareUrl} />
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <span>Open Drop</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <Link
+              href={`/${code}`}
+              target="_blank"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+            >
+              <span>Open Drop</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );

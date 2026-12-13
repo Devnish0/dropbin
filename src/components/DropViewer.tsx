@@ -9,6 +9,8 @@ import {
   Flame,
 } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
+import { ShareButton } from "@/components/ShareButton";
+import { IS_STATIC_MOBILE_BUILD } from "@/lib/client";
 
 export interface DropViewData {
   code: string;
@@ -122,6 +124,8 @@ export function DropViewer({ drop, onBack }: DropViewerProps) {
               <span>Download {drop.fileName ? drop.fileName : "File"}</span>
             </a>
           )}
+
+          <ShareButton code={drop.code} />
         </div>
       </div>
 
