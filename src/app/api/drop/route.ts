@@ -4,6 +4,7 @@ import {
   createTextDropSchema,
 } from "@/lib/validations/drop";
 import { corsJson, corsPreflight } from "@/lib/cors";
+import { resolveUserId } from "@/lib/session";
 
 export async function OPTIONS(request: Request) {
   return corsPreflight(request);
@@ -20,7 +21,8 @@ export async function POST(request: Request) {
         error: parsedBody.error.issues[0].message,
       });
     }
-    const response = await createFileDrop(parsedBody.data);
+    const userId = await resolveUserId(request);
+    const response = await createFileDrop(parsedBody.data, userId);
     return corsJson(request, response);
   }
 
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const response = await createTextDrop(parsedBody.data);
+  const userId = await resolveUserId(request);
+  const response = await createTextDrop(parsedBody.data, userId);
   return corsJson(request, response);
 }

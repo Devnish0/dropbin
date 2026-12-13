@@ -1,6 +1,5 @@
 import { Drop, drops } from "@/db/schema";
 import { calculateExpiresAt } from "./expiry";
-import getOrCreateSession from "./session";
 import { db } from "@/db";
 import { generateCode, isValidCustomCode } from "./code";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
@@ -26,14 +25,13 @@ function isUniqueViolation(error: unknown): boolean {
 
 export async function createTextDrop(
   input: createTextDropInput,
+  userId: string,
 ): Promise<CreateDropResult> {
   const textContent = input.textContent.trim();
 
   if (!textContent) {
     return { success: false, error: "Content cannot be empty." };
   }
-
-  const userId = await getOrCreateSession();
 
   const expiresAt = calculateExpiresAt(input.duration);
 
@@ -77,8 +75,8 @@ export async function createTextDrop(
 
 export async function createFileDrop(
   input: createFileDropInput,
+  userId: string,
 ): Promise<CreateDropResult> {
-  const userId = await getOrCreateSession();
   const expiresAt = calculateExpiresAt(input.duration);
 
   // TODO: ADD THE CUSTOM CODE RETRY LOGIC
