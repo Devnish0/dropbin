@@ -1,5 +1,5 @@
 import { Drop, drops } from "@/db/schema";
-import { calculateExpiresAt, ExpiryDuration } from "./expiry";
+import { calculateExpiresAt } from "./expiry";
 import getOrCreateSession from "./session";
 import { db } from "@/db";
 import { generateCode, isValidCustomCode } from "./code";
@@ -27,7 +27,7 @@ function isUniqueViolation(error: unknown): boolean {
 export async function createTextDrop(
   input: createTextDropInput,
 ): Promise<CreateDropResult> {
-  let textContent = input.textContent.trim();
+  const textContent = input.textContent.trim();
 
   if (!textContent) {
     return { success: false, error: "Content cannot be empty." };
@@ -163,7 +163,7 @@ export async function getDropByCode(
     }
 
     return { ...drop, views: drop.views + 1, downloadUrl };
-  } catch (error) {
+  } catch {
     return null;
   }
 }

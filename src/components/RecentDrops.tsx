@@ -66,8 +66,11 @@ export function RecentDrops({
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
+    // Hydration-safe: read localStorage only after the component mounts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsMounted(true);
     const stored = getStoredDrops();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDrops(stored);
     onCountChange?.(stored.length);
   }, [refreshKey, onCountChange]);
@@ -134,6 +137,7 @@ export function RecentDrops({
   };
 
   const formatRemainingTime = (expiresAtStr: string) => {
+    // eslint-disable-next-line react-hooks/purity
     const diff = new Date(expiresAtStr).getTime() - Date.now();
     if (diff <= 0) return { label: "Expired", isExpired: true };
 

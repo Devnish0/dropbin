@@ -36,6 +36,8 @@ export default function Home() {
   } | null>(null);
 
   useEffect(() => {
+    // localStorage is unavailable during SSR, so this must run after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDropCount(getStoredDrops().length);
   }, []);
 
