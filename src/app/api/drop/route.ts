@@ -7,7 +7,6 @@ import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
   const body = await request.json();
-  console.log("--> API /api/drop received body:", body);
 
   if (body.type === "image" || body.type === "file") {
     const parsedBody = createFileDropSchema.safeParse(body);

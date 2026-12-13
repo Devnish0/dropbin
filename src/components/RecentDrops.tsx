@@ -70,7 +70,6 @@ export function RecentDrops({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsMounted(true);
     const stored = getStoredDrops();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDrops(stored);
     onCountChange?.(stored.length);
   }, [refreshKey, onCountChange]);
